@@ -248,7 +248,7 @@ with st.spinner("正在加载历史数据..."):
 st.success(f"已加载 {len(all_draws)} 期数据")
 
 # ---- 历史统计特征 ----
-patterns = analyze_patterns(all_draws)
+patterns = analyze_patterns(all_draws[-30:]) # 网页顶部的历史特征也看最近30期
 st.subheader("历史统计特征")
 col1, col2, col3, col4, col5 = st.columns(5)
 col1.metric("AC值范围", f"{patterns['ac_range'][0]} – {patterns['ac_range'][1]}")

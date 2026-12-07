@@ -260,18 +260,21 @@ col5.metric("常见连号组数", str(patterns['common_consecutive'][0]) if patt
 # ---- 生成参考号码 ----
 st.subheader("基于多维度统计过滤的参考号码")
 
-# 加入模式选择开关
+# 1. 加回期数滑动条
+stat_window = st.slider("冷热号及形态统计范围（最近 N 期）", min_value=10, max_value=200, value=30, step=10)
+
+# 2. 模式选择开关
 mode = st.radio(
     "请选择选号模式：",
     ["模式 1：多维严格过滤（变化大，满足所有数学形态）", 
      "模式 2：旋转矩阵闭环（固定8个热号，5注互相补充）"]
 )
 
-st.caption("通过 AC值 + 和值 + 三区比 + 质合比 + 连号控制 筛选生成")
+st.caption(f"通过 AC值 + 和值 + 三区比 + 质合比 + 连号控制 筛选生成（基于最近 {stat_window} 期）")
 
 if st.button("🎲 生成 5 组参考号码", type="primary"):
-    # 依然使用最近 30 期的数据
-    recent_draws = all_draws[-30:] 
+    # 3. 动态截取最近 N 期数据
+    recent_draws = all_draws[-stat_window:] 
     red_freq, _ = calc_frequency(recent_draws)
     red_om, _ = calc_omission(recent_draws)
     recent_patterns = analyze_patterns(recent_draws)
@@ -280,23 +283,20 @@ if st.button("🎲 生成 5 组参考号码", type="primary"):
 
     # ================= 模式 1：固定核心号 + 严格过滤 =================
     if mode.startswith("模式 1"):
-        # 先随机生成一个“底子”
         base_group = generate_number(red_freq, red_om, recent_patterns)
         if not base_group:
-            st.warning("生成基准组失败，请尝试增加统计期数或放宽条件。")
+            st.warning(f"生成基准组失败，最近 {stat_window} 期的数据可能太苛刻。建议增加期数。")
         else:
-            core_reds = base_group["reds"][:3] # 提取前3个作为固定核心
+            core_reds = base_group["reds"][:3] 
             results.append(base_group) 
             
             count = 1
             attempts = 0
-            # 循环补齐剩下的4组
             while count < 5 and attempts < 10000:
                 remaining_pool = [n for n in range(1, 34) if n not in core_reds]
                 extra_reds = random.sample(remaining_pool, 3)
                 reds = sorted(core_reds + extra_reds)
                 
-                # 严格校验形态
                 ac = calc_ac(reds)
                 zone = calc_zone_ratio(reds)
                 prime = calc_prime_ratio(reds)
@@ -318,15 +318,14 @@ if st.button("🎲 生成 5 组参考号码", type="primary"):
                 attempts += 1
                 
             if len(results) < 5:
-                st.warning(f"注意：固定核心号加上严格过滤太苛刻，只找到了 {len(results)} 组。")
+                st.warning(f"注意：基于最近 {stat_window} 期，固定核心号加上严格过滤太苛刻，只找到了 {len(results)} 组。")
 
     # ================= 模式 2：旋转矩阵（闭环覆盖） =================
     else:
-        # 直接取前 8 个热号作为底池
+        # 动态根据滑动条取最近 N 期的前 8 个热号
         hot_pool = [n for n, _ in sorted(red_freq.items(), key=lambda x: x[1], reverse=True)[:8]]
         hot_pool.sort()
         
-        # 8-6-5 覆盖矩阵
         matrix = [
             [1, 2, 3, 4, 5, 6],
             [1, 2, 3, 7, 8, 4],
@@ -345,7 +344,7 @@ if st.button("🎲 生成 5 组参考号码", type="primary"):
                 "consec_groups": len(count_consecutive_groups(reds))
             })
         pool_str = " ".join(f"{x:02d}" for x in hot_pool)
-        st.info(f"🔥 核心热号池（8码）：{pool_str} —— 以下 5 注已形成闭环覆盖")
+        st.info(f"🔥 基于最近 {stat_window} 期的核心热号池（8码）：{pool_str} —— 以下 5 注已形成闭环覆盖")
 
     # ================= 统一输出展示 =================
     if results:

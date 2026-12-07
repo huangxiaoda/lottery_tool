@@ -259,29 +259,30 @@ col5.metric("常见连号组数", str(patterns['common_consecutive'][0]) if patt
 
 # ---- 生成参考号码 ----
 st.subheader("基于多维度统计过滤的参考号码")
-st.caption("通过 AC值 + 和值 + 三区比 + 质合比 + 连号控制 筛选生成")
+
+# 增加一个滑动条，让用户自己选统计多少期
+stat_window = st.slider("冷热号及形态统计范围（最近 N 期）", min_value=10, max_value=200, value=30, step=10)
+
+st.caption(f"通过 AC值 + 和值 + 三区比 + 质合比 + 连号控制 筛选生成（基于最近 {stat_window} 期）")
 
 if st.button("🎲 生成 5 组参考号码", type="primary"):
-    # 1. 截取最近 30 期的数据
-    recent_draws = all_draws[-30:] 
+    # 获取用户滑块选择的期数
+    recent_draws = all_draws[-stat_window:] 
     
-    # 2. 把这30期数据扔进去算冷热号和遗漏
     red_freq, _ = calc_frequency(recent_draws)
     red_om, _ = calc_omission(recent_draws)
-    
-    # 3. 形态过滤（和值、三区比、AC值等）也改为用这30期来算
     recent_patterns = analyze_patterns(recent_draws) 
     
     count = 0
     attempts = 0
     results = []
     while count < 5 and attempts < 50:
-        # 这里的参数换成 recent_patterns
         r = generate_number(red_freq, red_om, recent_patterns) 
         attempts += 1
         if r:
             count += 1
             results.append(r)
+            
     if results:
         for i, r in enumerate(results, 1):
             reds_str = " ".join(f"{x:02d}" for x in r["reds"])
@@ -289,7 +290,7 @@ if st.button("🎲 生成 5 组参考号码", type="primary"):
                 st.markdown(f"**第 {i} 组**：红球 `[{reds_str}]`  蓝球 `{r['blue']:02d}`")
                 st.caption(f"AC值={r['ac']} · 三区比={r['zone']} · 质合比={r['prime']} · 连号组数={r['consec_groups']}")
     else:
-        st.warning("当前过滤条件过严，未能生成号码。")
+        st.warning(f"当前过滤条件过严，未能生成号码。建议把期数调大一点试试。")
 
 st.divider()
 

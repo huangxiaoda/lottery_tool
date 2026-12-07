@@ -262,13 +262,22 @@ st.subheader("基于多维度统计过滤的参考号码")
 st.caption("通过 AC值 + 和值 + 三区比 + 质合比 + 连号控制 筛选生成")
 
 if st.button("🎲 生成 5 组参考号码", type="primary"):
-    red_freq, _ = calc_frequency(all_draws)
-    red_om, _ = calc_omission(all_draws)
+    # 1. 截取最近 30 期的数据
+    recent_draws = all_draws[-30:] 
+    
+    # 2. 把这30期数据扔进去算冷热号和遗漏
+    red_freq, _ = calc_frequency(recent_draws)
+    red_om, _ = calc_omission(recent_draws)
+    
+    # 3. 形态过滤（和值、三区比、AC值等）也改为用这30期来算
+    recent_patterns = analyze_patterns(recent_draws) 
+    
     count = 0
     attempts = 0
     results = []
     while count < 5 and attempts < 50:
-        r = generate_number(red_freq, red_om, patterns)
+        # 这里的参数换成 recent_patterns
+        r = generate_number(red_freq, red_om, recent_patterns) 
         attempts += 1
         if r:
             count += 1
